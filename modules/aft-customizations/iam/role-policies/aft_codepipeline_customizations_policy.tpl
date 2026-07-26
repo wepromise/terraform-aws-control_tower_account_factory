@@ -50,6 +50,14 @@
         "codeconnections:UseConnection"
       ],
       "Resource": "*"
+    },
+    {
+      "Sid": "WePromiseManualApprovalNotifications",
+      "Effect": "Allow",
+      "Action": [
+        "sns:Publish"
+      ],
+      "Resource": "${aft_sns_topic_arn}"
     }
   ]
 }

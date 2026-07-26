@@ -1,6 +1,17 @@
 # Copyright Amazon.com, Inc. or its affiliates. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
 #
+# WePromise fork: every customization stage is Plan -> manual Approve -> Apply.
+# The Plan and Apply actions are the same CodeBuild project; AFT_TF_COMMAND tells
+# the buildspec which one to run. See docs/approval-gate.md in the control repo.
+locals {
+  # CodePipeline caps CustomData at 140 characters.
+  approval_custom_data = {
+    global  = "Review the global customizations Terraform plan for account ${var.account_id} in the Plan action build log, then approve to apply."
+    account = "Review the account customizations Terraform plan for account ${var.account_id} in the Plan action build log, then approve to apply."
+  }
+}
+
 resource "aws_codepipeline" "aft_codecommit_customizations_codepipeline" {
   count         = local.vcs.is_codecommit ? 1 : 0
   name          = "${var.account_id}-customizations-pipeline"
@@ -60,6 +71,45 @@ resource "aws_codepipeline" "aft_codecommit_customizations_codepipeline" {
 
   stage {
     name = "Global-Customizations"
+
+    action {
+      name            = "Plan"
+      category        = "Build"
+      owner           = "AWS"
+      provider        = "CodeBuild"
+      input_artifacts = ["source-aft-global-customizations"]
+      version         = "1"
+      run_order       = "1"
+      configuration = {
+        ProjectName = var.aft_global_customizations_terraform_codebuild_name
+        EnvironmentVariables = jsonencode([
+          {
+            name  = "VENDED_ACCOUNT_ID",
+            value = var.account_id,
+            type  = "PLAINTEXT"
+          },
+          {
+            name  = "AFT_TF_COMMAND",
+            value = "plan",
+            type  = "PLAINTEXT"
+          }
+        ])
+      }
+    }
+
+    action {
+      name      = "Approve"
+      category  = "Approval"
+      owner     = "AWS"
+      provider  = "Manual"
+      version   = "1"
+      run_order = "2"
+      configuration = {
+        NotificationArn = data.aws_ssm_parameter.aft_sns_topic_arn.value
+        CustomData      = local.approval_custom_data.global
+      }
+    }
+
     action {
       name            = "Apply"
       category        = "Build"
@@ -67,13 +117,18 @@ resource "aws_codepipeline" "aft_codecommit_customizations_codepipeline" {
       provider        = "CodeBuild"
       input_artifacts = ["source-aft-global-customizations"]
       version         = "1"
-      run_order       = "2"
+      run_order       = "3"
       configuration = {
         ProjectName = var.aft_global_customizations_terraform_codebuild_name
         EnvironmentVariables = jsonencode([
           {
             name  = "VENDED_ACCOUNT_ID",
             value = var.account_id,
+            type  = "PLAINTEXT"
+          },
+          {
+            name  = "AFT_TF_COMMAND",
+            value = "apply",
             type  = "PLAINTEXT"
           }
         ])
@@ -87,19 +142,62 @@ resource "aws_codepipeline" "aft_codecommit_customizations_codepipeline" {
     name = "Account-Customizations"
 
     action {
-      name            = "Apply"
+      name            = "Plan"
       category        = "Build"
       owner           = "AWS"
       provider        = "CodeBuild"
       input_artifacts = ["source-aft-account-customizations"]
       version         = "1"
-      run_order       = "2"
+      run_order       = "1"
       configuration = {
         ProjectName = var.aft_account_customizations_terraform_codebuild_name
         EnvironmentVariables = jsonencode([
           {
             name  = "VENDED_ACCOUNT_ID",
             value = var.account_id,
+            type  = "PLAINTEXT"
+          },
+          {
+            name  = "AFT_TF_COMMAND",
+            value = "plan",
+            type  = "PLAINTEXT"
+          }
+        ])
+      }
+    }
+
+    action {
+      name      = "Approve"
+      category  = "Approval"
+      owner     = "AWS"
+      provider  = "Manual"
+      version   = "1"
+      run_order = "2"
+      configuration = {
+        NotificationArn = data.aws_ssm_parameter.aft_sns_topic_arn.value
+        CustomData      = local.approval_custom_data.account
+      }
+    }
+
+    action {
+      name            = "Apply"
+      category        = "Build"
+      owner           = "AWS"
+      provider        = "CodeBuild"
+      input_artifacts = ["source-aft-account-customizations"]
+      version         = "1"
+      run_order       = "3"
+      configuration = {
+        ProjectName = var.aft_account_customizations_terraform_codebuild_name
+        EnvironmentVariables = jsonencode([
+          {
+            name  = "VENDED_ACCOUNT_ID",
+            value = var.account_id,
+            type  = "PLAINTEXT"
+          },
+          {
+            name  = "AFT_TF_COMMAND",
+            value = "apply",
             type  = "PLAINTEXT"
           }
         ])
@@ -177,19 +275,62 @@ resource "aws_codepipeline" "aft_codeconnections_customizations_codepipeline" {
     name = "AFT-Global-Customizations"
 
     action {
-      name            = "Apply"
+      name            = "Plan"
       category        = "Build"
       owner           = "AWS"
       provider        = "CodeBuild"
       input_artifacts = ["source-aft-global-customizations"]
       version         = "1"
-      run_order       = "2"
+      run_order       = "1"
       configuration = {
         ProjectName = var.aft_global_customizations_terraform_codebuild_name
         EnvironmentVariables = jsonencode([
           {
             name  = "VENDED_ACCOUNT_ID",
             value = var.account_id,
+            type  = "PLAINTEXT"
+          },
+          {
+            name  = "AFT_TF_COMMAND",
+            value = "plan",
+            type  = "PLAINTEXT"
+          }
+        ])
+      }
+    }
+
+    action {
+      name      = "Approve"
+      category  = "Approval"
+      owner     = "AWS"
+      provider  = "Manual"
+      version   = "1"
+      run_order = "2"
+      configuration = {
+        NotificationArn = data.aws_ssm_parameter.aft_sns_topic_arn.value
+        CustomData      = local.approval_custom_data.global
+      }
+    }
+
+    action {
+      name            = "Apply"
+      category        = "Build"
+      owner           = "AWS"
+      provider        = "CodeBuild"
+      input_artifacts = ["source-aft-global-customizations"]
+      version         = "1"
+      run_order       = "3"
+      configuration = {
+        ProjectName = var.aft_global_customizations_terraform_codebuild_name
+        EnvironmentVariables = jsonencode([
+          {
+            name  = "VENDED_ACCOUNT_ID",
+            value = var.account_id,
+            type  = "PLAINTEXT"
+          },
+          {
+            name  = "AFT_TF_COMMAND",
+            value = "apply",
             type  = "PLAINTEXT"
           }
         ])
@@ -203,6 +344,45 @@ resource "aws_codepipeline" "aft_codeconnections_customizations_codepipeline" {
 
   stage {
     name = "AFT-Account-Customizations"
+
+    action {
+      name            = "Plan"
+      category        = "Build"
+      owner           = "AWS"
+      provider        = "CodeBuild"
+      input_artifacts = ["source-aft-account-customizations"]
+      version         = "1"
+      run_order       = "1"
+      configuration = {
+        ProjectName = var.aft_account_customizations_terraform_codebuild_name
+        EnvironmentVariables = jsonencode([
+          {
+            name  = "VENDED_ACCOUNT_ID",
+            value = var.account_id,
+            type  = "PLAINTEXT"
+          },
+          {
+            name  = "AFT_TF_COMMAND",
+            value = "plan",
+            type  = "PLAINTEXT"
+          }
+        ])
+      }
+    }
+
+    action {
+      name      = "Approve"
+      category  = "Approval"
+      owner     = "AWS"
+      provider  = "Manual"
+      version   = "1"
+      run_order = "2"
+      configuration = {
+        NotificationArn = data.aws_ssm_parameter.aft_sns_topic_arn.value
+        CustomData      = local.approval_custom_data.account
+      }
+    }
+
     action {
       name            = "Apply"
       category        = "Build"
@@ -210,13 +390,18 @@ resource "aws_codepipeline" "aft_codeconnections_customizations_codepipeline" {
       provider        = "CodeBuild"
       input_artifacts = ["source-aft-account-customizations"]
       version         = "1"
-      run_order       = "2"
+      run_order       = "3"
       configuration = {
         ProjectName = var.aft_account_customizations_terraform_codebuild_name
         EnvironmentVariables = jsonencode([
           {
             name  = "VENDED_ACCOUNT_ID",
             value = var.account_id,
+            type  = "PLAINTEXT"
+          },
+          {
+            name  = "AFT_TF_COMMAND",
+            value = "apply",
             type  = "PLAINTEXT"
           }
         ])

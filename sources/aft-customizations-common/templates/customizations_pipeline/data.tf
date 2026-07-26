@@ -45,3 +45,8 @@ data "aws_s3_bucket" "aft_codepipeline_customizations_bucket" {
 data "aws_ssm_parameter" "vcs_provider" {
   name = "/aft/config/vcs/provider"
 }
+
+# WePromise fork: notification target for the manual approval actions.
+data "aws_ssm_parameter" "aft_sns_topic_arn" {
+  name = "/aft/account/aft-management/sns/topic-arn"
+}
