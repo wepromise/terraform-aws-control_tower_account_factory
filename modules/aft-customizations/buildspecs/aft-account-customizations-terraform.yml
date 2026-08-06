@@ -137,7 +137,18 @@ phases:
             
             cd $DEFAULT_PATH/$CUSTOMIZATION/terraform
             export AWS_PROFILE=aft-management-admin
-            /opt/aft/bin/terraform init -no-color
+            # WePromise fork: an archetype with no *.jinja owns its backend and provider
+            # blocks and takes the per-account values from here instead of from a
+            # rendered file. An archetype that still renders the jinja has them baked
+            # in, so pass nothing — both arrangements work while they convert one at a
+            # time.
+            BACKEND_ARGS=""
+            if ! ls *.jinja >/dev/null 2>&1; then
+              export TF_VAR_aft_region=$CT_MGMT_REGION
+              export TF_VAR_aft_target_role_arn=$VENDED_EXEC_ROLE_ARN
+              BACKEND_ARGS="-input=false -backend-config=bucket=$TF_S3_BUCKET -backend-config=key=$TF_S3_KEY -backend-config=region=$TF_BACKEND_REGION -backend-config=dynamodb_table=$TF_DDB_TABLE -backend-config=kms_key_id=$TF_KMS_KEY_ID"
+            fi
+            /opt/aft/bin/terraform init -no-color $BACKEND_ARGS
             # WePromise fork: the pipeline's Plan action sets AFT_TF_COMMAND=plan and
             # gates Apply behind a manual approval. Unset means apply, so a pipeline
             # that predates the gate keeps working.

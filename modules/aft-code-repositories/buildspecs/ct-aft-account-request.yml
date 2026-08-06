@@ -71,7 +71,18 @@ phases:
           export AWS_ACCESS_KEY_ID=$(echo ${JSON} | jq --raw-output ".Credentials[\"AccessKeyId\"]")
           export AWS_SECRET_ACCESS_KEY=$(echo ${JSON} | jq --raw-output ".Credentials[\"SecretAccessKey\"]")
           export AWS_SESSION_TOKEN=$(echo ${JSON} | jq --raw-output ".Credentials[\"SessionToken\"]")
-          terraform init -no-color
+          # WePromise fork: a repo with no *.jinja owns its backend and provider blocks
+          # and takes the values from here instead of from a rendered file. A repo that
+          # still renders the jinja has them baked in, so pass nothing — that keeps both
+          # arrangements working while repos convert one at a time. The target here is
+          # AWSAFTExecution in the AFT management account, not a vended account.
+          BACKEND_ARGS=""
+          if ! ls *.jinja >/dev/null 2>&1; then
+            export TF_VAR_aft_region=$CT_MGMT_REGION
+            export TF_VAR_aft_target_role_arn=$AFT_EXEC_ROLE_ARN
+            BACKEND_ARGS="-input=false -backend-config=bucket=$TF_S3_BUCKET -backend-config=key=$TF_S3_KEY -backend-config=region=$TF_BACKEND_REGION -backend-config=dynamodb_table=$TF_DDB_TABLE -backend-config=kms_key_id=$TF_KMS_KEY_ID"
+          fi
+          terraform init -no-color $BACKEND_ARGS
         else
           TF_ORG_NAME=$(aws ssm get-parameter --name "/aft/config/terraform/org-name" --query "Parameter.Value" --output text)
           TF_TOKEN=$(aws ssm get-parameter --name "/aft/config/terraform/token" --with-decryption --query "Parameter.Value" --output text)
