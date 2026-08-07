@@ -34,7 +34,10 @@ phases:
         fi
       - git config --global credential.helper '!aws codecommit credential-helper $@'
       - git config --global credential.UseHttpPath true
-      - git clone -b $AWS_MODULE_GIT_REF $AWS_MODULE_SOURCE aws-aft-core-framework
+      # WePromise fork: the ref is pinned to a commit SHA, which `git clone -b`
+      # does not take, so clone then check out — that accepts branch, tag or SHA.
+      - git clone $AWS_MODULE_SOURCE aws-aft-core-framework
+      - git -c advice.detachedHead=false -C aws-aft-core-framework checkout $AWS_MODULE_GIT_REF
       - python3 -m venv ./venv
       - source ./venv/bin/activate
       - pip install -U pip

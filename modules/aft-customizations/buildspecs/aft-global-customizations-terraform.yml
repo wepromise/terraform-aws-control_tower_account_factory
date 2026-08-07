@@ -41,7 +41,10 @@ phases:
       - AWS_MODULE_GIT_REF=$(aws ssm get-parameter --name "/aft/config/aft-pipeline-code-source/repo-git-ref" --query "Parameter.Value" --output text)
       - git config --global credential.helper '!aws codecommit credential-helper $@'
       - git config --global credential.UseHttpPath true
-      - git clone --quiet -b $AWS_MODULE_GIT_REF $AWS_MODULE_SOURCE aws-aft-core-framework
+      # WePromise fork: the ref is pinned to a commit SHA, which `git clone -b`
+      # does not take, so clone then check out — that accepts branch, tag or SHA.
+      - git clone --quiet $AWS_MODULE_SOURCE aws-aft-core-framework
+      - git -c advice.detachedHead=false -C aws-aft-core-framework checkout $AWS_MODULE_GIT_REF
 
       # Generate session profiles
       - chmod +x $DEFAULT_PATH/aws-aft-core-framework/sources/scripts/creds.sh
