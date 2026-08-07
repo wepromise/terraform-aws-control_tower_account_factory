@@ -3,10 +3,18 @@
 #
 version: 0.2
 
+# WePromise fork: the Plan action's build exports the terraform plan exit code
+# for the empty-plan auto-approver (docs/approval-gate.md in the control repo).
+env:
+  exported-variables:
+    - TF_PLAN_EXITCODE
+
 phases:
   install:
     commands:
       - set -e
+      # WePromise fork: 0 = nothing to review; a plan run overwrites it.
+      - export TF_PLAN_EXITCODE=0
       # Populate Required Variables
       - DEFAULT_PATH=$(pwd)
       - TIMESTAMP=$(date '+%Y-%m-%d %H:%M:%S')
@@ -114,7 +122,11 @@ phases:
           # gates Apply behind a manual approval. Unset means apply, so a pipeline
           # that predates the gate keeps working.
           if [ "${AFT_TF_COMMAND:-apply}" = "plan" ]; then
-            /opt/aft/bin/terraform plan -no-color
+            # WePromise fork: -detailed-exitcode separates an empty plan (0) from
+            # changes (2); the auto-approver approves the gate only on an exported 0.
+            # 1 is a real failure and still fails the build.
+            /opt/aft/bin/terraform plan -no-color -detailed-exitcode || export TF_PLAN_EXITCODE=$?
+            if [ "$TF_PLAN_EXITCODE" = "1" ]; then exit 1; fi
           else
             /opt/aft/bin/terraform apply -no-color --auto-approve
           fi
